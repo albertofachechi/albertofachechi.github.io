@@ -49,5 +49,6 @@ jobs:
           git add CV/CV_Fachechi.pdf
           if git diff --cached --quiet; then echo "PDF unchanged"; exit 0; fi
           git commit -m "Update CV PDF [skip ci]"
+	  git checkout -- .
           git pull --rebase origin main
           git push origin HEAD:main
