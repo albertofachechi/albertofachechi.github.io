@@ -26,7 +26,7 @@ document.documentElement.classList.add('js');
   /* ---------- News, from news.json ---------- */
   const news = $('#news');
   if (news) fetch('news.json').then((r) => r.json()).then((data) => {
-    data.forEach((n) => {
+    data.slice(0, +news.dataset.max || data.length).forEach((n) => {
       const [d, m, y] = n.date.split('/').map(Number);
       news.append(el('div', { className: 'news-item' }, el('time', { textContent: d + ' ' + MONTHS[m - 1] + ' ' + y }), el('span', { textContent: n.content })));
     });
@@ -78,7 +78,7 @@ document.documentElement.classList.add('js');
     };
     const corrupt = () => {
       stop();
-      const p = noise.value / 100;
+      const p = (noise ? +noise.value : 35) / 100;
       for (let i = 0; i < NN; i++) s[i] = Math.random() < p ? -XI[k][i] : XI[k][i];
       draw();
       timer = setTimeout(relax, 700);
@@ -93,7 +93,7 @@ document.documentElement.classList.add('js');
       timer = setTimeout(relax, 500);
     };
     buttons.forEach((b) => { b.onclick = () => { k = +b.dataset.pattern; buttons.forEach((c) => c.setAttribute('aria-pressed', c === b)); corrupt(); }; });
-    noise.oninput = () => { $('#noise-value').textContent = noise.value + '%'; corrupt(); };
+    if (noise) noise.oninput = () => { $('#noise-value').textContent = noise.value + '%'; corrupt(); };
     canvas.onpointermove = canvas.onpointerdown = rub;
     draw();
     if (!calm.matches) timer = setTimeout(corrupt, 900);
@@ -154,6 +154,9 @@ document.documentElement.classList.add('js');
     };
     const all = Object.keys(groups).map(Number), lo = Math.min(...all), hi = Math.max(...all);
     years.style.setProperty('--n', hi - lo + 1);
+    // Dots shrink when a year has many papers, so the columns stay about 190px tall.
+    const most = Math.max(...all.map((y) => items.filter((i) => i.y === y).length));
+    years.style.setProperty('--dot', Math.min(30, Math.floor(180 / most) - 4) + 'px');
     for (let y = lo; y <= hi; y++) {
       const n = items.filter((i) => i.y === y).length, b = el('button', { type: 'button' });
       b.dataset.y = y; b.setAttribute('aria-label', y + ', ' + n + ' papers');
@@ -186,15 +189,33 @@ document.documentElement.classList.add('js');
       degrees.classList.toggle('filtering', !!pick);
       $$('button', degrees).forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === pick));
     };
+    // One dot per thesis, hollow while it is ongoing; dots shrink when there are many.
+    const most = Math.max(...KINDS.map((k) => items.filter((i) => i.k === k).length));
+    degrees.style.setProperty('--dot', most > 24 ? '16px' : most > 12 ? '24px' : '');
     KINDS.forEach((k) => {
-      const n = items.filter((i) => i.k === k).length, dots = el('span'), b = el('button', { type: 'button' }, el('b', { textContent: k }), dots);
-      for (let i = 0; i < n; i++) dots.append(el('i'));
+      const mine = items.filter((i) => i.k === k), n = mine.length, dots = el('span', { className: 'dots' });
+      const b = el('button', { type: 'button' }, el('b', {}, k, el('span', { className: 'n', textContent: n })), dots);
+      mine.forEach((i) => dots.append(el('i', { className: /today/i.test($('.date', i.e).textContent) ? 'open' : '' })));
       b.dataset.k = k; b.setAttribute('aria-label', k + ', ' + n + ' supervised');
       b.onclick = () => { pick = pick === k ? '' : k; draw(); };
       degrees.append(b);
     });
     draw();
   }
+
+  /* ---------- Lists with details (teaching): references, titles and topics on request ---------- */
+  $$('ul[data-details]').forEach((list) => {
+    const extra = /^(Ref|Refs|Course shared|Thesis title|Essay title|Topic|Supervisor):?/;
+    let any = false;
+    $$('.location', list).forEach((x) => {
+      if (extra.test(x.textContent.trim()) || (list.closest('#supervising') && /^Sapienza/.test(x.textContent.trim()))) { x.classList.add('detail'); any = true; }
+    });
+    if (!any) return;
+    const btn = el('button', { type: 'button', className: 'btn more' });
+    const draw = () => { const open = list.classList.contains('open'); btn.textContent = open ? 'Hide details' : 'Show titles and details'; btn.setAttribute('aria-expanded', open); };
+    btn.onclick = () => { list.classList.toggle('open'); draw(); };
+    list.after(btn); draw();
+  });
 
   /* ---------- Co-workers: co-authorship network, from publications.html ---------- */
   const network = $('#network');
