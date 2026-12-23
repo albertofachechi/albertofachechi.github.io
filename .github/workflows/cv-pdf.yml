@@ -1,0 +1,53 @@
+# Regenerates CV/CV_Fachechi.pdf from the site pages whenever they change,
+# using CV/build_cv.py, and commits the PDF back to main.
+# The "Short CV (PDF)" button in cv.html links to CV/CV_Fachechi.pdf.
+name: Build CV PDF
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - cv.html
+      - teaching.html
+      - publications.html
+      - CV/build_cv.py
+      - CV/CV_Fachechi.tex
+      - CV/settings.sty
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cv-pdf
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install TeX Live and BeautifulSoup
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            texlive-latex-extra texlive-fonts-extra texlive-bibtex-extra \
+            texlive-pictures biber latexmk python3-bs4
+
+      - name: Build the CV
+        run: |
+          cd CV
+          python3 build_cv.py
+          test CV_Fachechi.pdf -nt build_cv.py
+
+      - name: Commit the PDF
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898783+github-actions[bot]@users.noreply.github.com"
+          git add CV/CV_Fachechi.pdf
+          if git diff --cached --quiet; then echo "PDF unchanged"; exit 0; fi
+          git commit -m "Update CV PDF [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
