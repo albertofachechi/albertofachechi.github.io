@@ -178,8 +178,8 @@ document.documentElement.classList.add('js');
     list.before(cards, el('h3', { className: 'subhead', textContent: 'Past courses' }));
     $('#courses h2').textContent = 'This year’s courses';
 
-    const KINDS = ['PhD', 'M.Sc.', 'B.Sc.', 'ACU'];
-    const items = $$('#supervising li').map((e) => ({ e, k: KINDS.find((k) => $$('.location', e)[1].textContent.startsWith(k)) }));
+    const KINDS = ['PhD', 'M.Sc.', 'B.Sc.', 'Short essays'], START = { 'Short essays': 'Short essay' };
+    const items = $$('#supervising li').map((e) => ({ e, k: KINDS.find((k) => $$('.location', e)[1].textContent.startsWith(START[k] || k)) }));
     let pick = '';
     const draw = () => {
       items.forEach((i) => { i.e.hidden = !!pick && i.k !== pick; });
